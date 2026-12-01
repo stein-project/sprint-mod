@@ -36,7 +36,8 @@ public final class Sprint {
      * Sprint's next tick. The client tells the server it stopped and, a tick later, that it started
      * again; the server, which drops the attacker's sprinting on every hit that knocks back, sees
      * it sprinting for the next hit. Does nothing when toggle sprint is not holding the key (a key
-     * held by hand stays the player's). Call it at the end of a tick ({@code onTickEnd}).
+     * held by hand stays the player's). Call it at the end of a tick ({@code ClientTick.End} at a
+     * priority after {@link SteinSprint#TICK_PRIORITY}, e.g. the default one).
      *
      * @return true when the reset happened
      */

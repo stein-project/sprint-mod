@@ -5,7 +5,7 @@
   "author": "X4vieer",
   "description": "Toggle sprint and toggle sneak with a key, and your movement state on the HUD. It only holds the game's keys: the game still decides when you sprint.",
   "entry": "dev.xavier.stein.sprint.SteinSprint",
-  "loader": "0.1.35",
+  "loader": "0.2.0",
   "features": [
     "toggleSprint",
     "toggleSneak"

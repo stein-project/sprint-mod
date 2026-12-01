@@ -10,7 +10,6 @@ package dev.xavier.stein.sprint;
 
 import dev.xavier.stein.loader.api.Chat;
 import dev.xavier.stein.loader.api.Entities;
-import dev.xavier.stein.loader.api.Gameplay;
 import dev.xavier.stein.loader.api.Hud;
 import dev.xavier.stein.loader.api.Keys;
 import dev.xavier.stein.loader.api.Lang;
@@ -20,6 +19,10 @@ import dev.xavier.stein.loader.api.Page;
 import dev.xavier.stein.loader.api.Screens;
 import dev.xavier.stein.loader.api.Server;
 import dev.xavier.stein.loader.api.SteinMod;
+import dev.xavier.stein.loader.api.event.ClientTick;
+import dev.xavier.stein.loader.api.event.Events;
+import dev.xavier.stein.loader.api.event.GameStarted;
+import dev.xavier.stein.loader.api.helpers.Gameplay;
 
 import java.io.File;
 
@@ -32,13 +35,21 @@ import java.io.File;
  * toggleSneak} in steinmod.json's features).
  *
  * <p>Every tick, in this order: the key presses, toggle sprint, toggle sneak. Mods that depend on
- * Sprint (Combat's W-tap, through {@link dev.xavier.stein.sprint.api.Sprint}) tick after it.
+ * Sprint (Combat's W-tap, through {@link dev.xavier.stein.sprint.api.Sprint}) tick after it: the
+ * tick listens at {@link #TICK_PRIORITY}, before every listener at the default priority.
  */
 public final class SteinSprint implements SteinMod {
 
     static final String MOD_ID = "steinsprint";
 
     private static final String CATEGORY = "key.categories.steinsprint";
+
+    /**
+     * The priority of Sprint's tick: just before the default one, so a mod that depends on Sprint
+     * (and ticks at the default priority) sees this tick's toggles, as when mods ticked in
+     * dependency order.
+     */
+    public static final int TICK_PRIORITY = Events.DEFAULT_PRIORITY - 1;
 
     private static SteinSprint instance;
 
@@ -62,6 +73,12 @@ public final class SteinSprint implements SteinMod {
     /** The player was flying last tick (for {@link SprintConfig#unsneakOnFly}). */
     private boolean wasFlying;
 
+    /** Registers the mod's listeners; the rest starts with the game. */
+    public SteinSprint() {
+        Events.on(GameStarted.class, e -> start());
+        Events.on(ClientTick.End.class, TICK_PRIORITY, e -> tick());
+    }
+
     /** The running mod, or null before it starts. */
     public static SteinSprint instance() {
         return instance;
@@ -75,8 +92,8 @@ public final class SteinSprint implements SteinMod {
         config.save();
     }
 
-    @Override
-    public void afterStartGame() {
+    /** After the game started: the config, the keys and the HUD element. */
+    private void start() {
         File file = ctx.configFile();
         boolean firstStart = !file.isFile();
         config = ctx.config(SprintConfig.class);
@@ -95,8 +112,8 @@ public final class SteinSprint implements SteinMod {
         return ctx.log();
     }
 
-    @Override
-    public void onTickEnd() {
+    /** End of every client tick: the keys, then the toggles. */
+    private void tick() {
         if (config == null) {
             return;
         }
