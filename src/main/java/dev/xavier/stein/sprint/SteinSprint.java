@@ -22,6 +22,7 @@ import dev.xavier.stein.loader.api.SteinMod;
 import dev.xavier.stein.loader.api.event.ClientTick;
 import dev.xavier.stein.loader.api.event.Events;
 import dev.xavier.stein.loader.api.event.GameStarted;
+import dev.xavier.stein.loader.api.event.ServerJoined;
 import dev.xavier.stein.loader.api.helpers.Gameplay;
 
 import java.io.File;
@@ -73,10 +74,18 @@ public final class SteinSprint implements SteinMod {
     /** The player was flying last tick (for {@link SprintConfig#unsneakOnFly}). */
     private boolean wasFlying;
 
+    /**
+     * What the double tap was last set to on the game: 1 on, 0 off, -1 not set yet (start, back
+     * from a suspension, a new world), so it is set again on the next tick.
+     */
+    private int doubleTapSet = -1;
+
     /** Registers the mod's listeners; the rest starts with the game. */
     public SteinSprint() {
         Events.on(GameStarted.class, e -> start());
         Events.on(ClientTick.End.class, TICK_PRIORITY, e -> tick());
+        // A new world: the double tap is set on the game again on the next tick.
+        Events.on(ServerJoined.class, e -> doubleTapSet = -1);
     }
 
     /** The running mod, or null before it starts. */
@@ -130,7 +139,11 @@ public final class SteinSprint implements SteinMod {
         // Each tick: a server can take a toggle away, and give it back, at any moment.
         sprint.tick(inGame && c.toggleSprint && Server.allows("toggleSprint"));
         sneak.tick(inGame && c.toggleSneak && Server.allows("toggleSneak"));
-        Gameplay.setDoubleTapSprint(c.doubleTapSprint);
+        int doubleTap = c.doubleTapSprint ? 1 : 0;
+        if (doubleTap != doubleTapSet) {
+            doubleTapSet = doubleTap;
+            Gameplay.setDoubleTapSprint(c.doubleTapSprint);
+        }
     }
 
     /** The presses since the last tick: the mod's keys, and the game's when they also toggle. */
@@ -200,8 +213,15 @@ public final class SteinSprint implements SteinMod {
     public void onSuspend() {
         // The Loader already let go of the keys; the double tap goes back to the game's.
         Gameplay.setDoubleTapSprint(true);
+        doubleTapSet = -1;
         sprint.tick(false);
         sneak.tick(false);
+    }
+
+    /** Back from a suspension: the double tap is set on the game again on the next tick. */
+    @Override
+    public void onResume() {
+        doubleTapSet = -1;
     }
 
     @Override
