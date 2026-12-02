@@ -28,16 +28,16 @@ import dev.xavier.stein.loader.api.helpers.Gameplay;
 import java.io.File;
 
 /**
- * Sprint: toggle sprint and toggle sneak, and the movement state on the HUD.
+ * Sprint: toggle sprint, toggle sneak and Auto Walk, and the movement state on the HUD.
  *
  * <p>The mod only holds the game's keys ({@link HeldKey}); the game decides, by its own rules,
  * whether the player sprints or sneaks. Nothing about the movement changes, so it plays the same on
- * any server — and a server can still turn either toggle off ({@code toggleSprint}, {@code
- * toggleSneak} in steinmod.json's features).
+ * any server — and a server can still turn any of them off ({@code toggleSprint}, {@code
+ * toggleSneak}, {@code autoWalk} in steinmod.json's features).
  *
- * <p>Every tick, in this order: the key presses, toggle sprint, toggle sneak. Mods that depend on
- * Sprint (Combat's W-tap, through {@link dev.xavier.stein.sprint.api.Sprint}) tick after it: the
- * tick listens at {@link #TICK_PRIORITY}, before every listener at the default priority.
+ * <p>Every tick, in this order: the key presses, toggle sprint, toggle sneak, Auto Walk. Mods that
+ * depend on Sprint (Combat's W-tap, through {@link dev.xavier.stein.sprint.api.Sprint}) tick after
+ * it: the tick listens at {@link #TICK_PRIORITY}, before every listener at the default priority.
  */
 public final class SteinSprint implements SteinMod {
 
@@ -60,9 +60,11 @@ public final class SteinSprint implements SteinMod {
 
     final HeldKey sprint = new HeldKey(Keys.GameKey.SPRINT);
     final HeldKey sneak = new HeldKey(Keys.GameKey.SNEAK);
+    final AutoWalk autoWalk = new AutoWalk();
 
     Keys.Binding sprintKey;
     Keys.Binding sneakKey;
+    Keys.Binding walkKey;
 
     /**
      * The game's own keys were physically down last tick (for {@link SprintConfig#gameKeysToggle}).
@@ -109,8 +111,17 @@ public final class SteinSprint implements SteinMod {
         config().normalize();
         sprintKey = Keys.bind("key.steinsprint.toggleSprint", Keys.KEY_G, CATEGORY);
         sneakKey = Keys.bind("key.steinsprint.toggleSneak", Keys.KEY_NONE, CATEGORY);
+        walkKey = Keys.bind("key.steinsprint.autoWalk", Keys.KEY_J, CATEGORY);
+        File gameDir = file.getParentFile().getParentFile();
+        boolean walkMoved = !config().autoWalkFromCombat;
         if (firstStart) {
-            CombatMigration.run(file.getParentFile().getParentFile(), config(), sprintKey, log());
+            CombatMigration.run(gameDir, config(), sprintKey, log());
+        }
+        if (walkMoved) {
+            CombatMigration.runAutoWalk(gameDir, walkKey, log());
+            config().autoWalkFromCombat = true;
+        }
+        if (firstStart || walkMoved) {
             save();
         }
         Hud.register(new StatusHud(this));
@@ -139,6 +150,7 @@ public final class SteinSprint implements SteinMod {
         // Each tick: a server can take a toggle away, and give it back, at any moment.
         sprint.tick(inGame && c.toggleSprint && Server.allows("toggleSprint"));
         sneak.tick(inGame && c.toggleSneak && Server.allows("toggleSneak"));
+        autoWalk.tick(Server.allows("autoWalk"));
         int doubleTap = c.doubleTapSprint ? 1 : 0;
         if (doubleTap != doubleTapSet) {
             doubleTapSet = doubleTap;
@@ -154,6 +166,9 @@ public final class SteinSprint implements SteinMod {
         while (sneakKey.consumeClick()) {
             toggleSneak(c);
         }
+        while (walkKey.consumeClick()) {
+            toggleWalk();
+        }
         boolean sprintDown = sprint.physicallyDown();
         boolean sneakDown = sneak.physicallyDown();
         if (c.gameKeysToggle && !Screens.isOpen() && Entities.self() != null) {
@@ -168,6 +183,18 @@ public final class SteinSprint implements SteinMod {
         gameSneakWasDown = sneakDown;
     }
 
+    /** Auto Walk's key: on and off (where the server allows it), said on the action bar. */
+    private void toggleWalk() {
+        if (!Server.allows("autoWalk")) {
+            return;
+        }
+        autoWalk.toggle();
+        Chat.actionBar(
+                Lang.tr(
+                        autoWalk.on ? "steinsprint.on" : "steinsprint.off",
+                        Lang.tr("key.steinsprint.autoWalk")));
+    }
+
     private void toggleSprint(SprintConfig c) {
         if (!Server.allows("toggleSprint")) {
             return;
@@ -177,7 +204,7 @@ public final class SteinSprint implements SteinMod {
         Chat.actionBar(
                 Lang.tr(
                         c.toggleSprint ? "steinsprint.on" : "steinsprint.off",
-                        Lang.tr("steinsprint.toggleSprint")));
+                        Lang.tr("key.steinsprint.toggleSprint")));
     }
 
     private void toggleSneak(SprintConfig c) {
@@ -189,7 +216,7 @@ public final class SteinSprint implements SteinMod {
         Chat.actionBar(
                 Lang.tr(
                         c.toggleSneak ? "steinsprint.on" : "steinsprint.off",
-                        Lang.tr("steinsprint.toggleSneak")));
+                        Lang.tr("key.steinsprint.toggleSneak")));
     }
 
     /** Toggle sprint is holding the game's sprint key (for the public API). */
@@ -216,6 +243,7 @@ public final class SteinSprint implements SteinMod {
         doubleTapSet = -1;
         sprint.tick(false);
         sneak.tick(false);
+        autoWalk.stop();
     }
 
     /** Back from a suspension: the double tap is set on the game again on the next tick. */

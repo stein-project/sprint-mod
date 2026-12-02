@@ -14,8 +14,8 @@ import dev.xavier.stein.loader.api.Option;
 import dev.xavier.stein.loader.api.Page;
 
 /**
- * Sprint's page in the Panel: the two toggles with their keys, and how the game's own keys behave.
- * The HUD text's options live on the element itself (HUD editor).
+ * Sprint's page in the Panel: the two toggles and Auto Walk with their keys, and how the game's own
+ * keys behave. The HUD text's options live on the element itself (HUD editor).
  */
 final class SprintPage {
 
@@ -38,15 +38,17 @@ final class SprintPage {
                                     c.toggleSprint = v;
                                     mod.save();
                                 })
-                        .withKey(mod.sprintKey::key, mod.sprintKey::setKey));
+                        .withKey(mod.sprintKey::key, mod.sprintKey::setKey)
+                        .describe(Lang.tr("steinsprint.toggleSprint.desc")));
         page.option(
                 Option.toggle(
-                        INDENT + Lang.tr("steinsprint.doubleTapSprint"),
-                        () -> c.doubleTapSprint,
-                        v -> {
-                            c.doubleTapSprint = v;
-                            mod.save();
-                        }));
+                                INDENT + Lang.tr("steinsprint.doubleTapSprint"),
+                                () -> c.doubleTapSprint,
+                                v -> {
+                                    c.doubleTapSprint = v;
+                                    mod.save();
+                                })
+                        .describe(Lang.tr("steinsprint.doubleTapSprint.desc")));
 
         page.section(Lang.tr("steinsprint.section.sneak"));
         page.option(
@@ -57,7 +59,8 @@ final class SprintPage {
                                     c.toggleSneak = v;
                                     mod.save();
                                 })
-                        .withKey(mod.sneakKey::key, mod.sneakKey::setKey));
+                        .withKey(mod.sneakKey::key, mod.sneakKey::setKey)
+                        .describe(Lang.tr("steinsprint.toggleSneak.desc")));
         page.option(
                 Option.toggle(
                         INDENT + Lang.tr("steinsprint.unsneakOnFly"),
@@ -67,15 +70,25 @@ final class SprintPage {
                             mod.save();
                         }));
 
+        // Auto Walk: its key starts and stops it (not saved: it starts off every session); with
+        // toggle sprint on, the walk is a sprint.
+        page.section(Lang.tr("steinsprint.section.walk"));
+        AutoWalk walk = mod.autoWalk;
+        page.option(
+                Option.toggle(Lang.tr("steinsprint.autoWalk"), () -> walk.on, v -> walk.on = v)
+                        .withKey(mod.walkKey::key, mod.walkKey::setKey)
+                        .describe(Lang.tr("steinsprint.autoWalk.desc")));
+
         page.section(Lang.tr("steinsprint.section.keys"));
         page.option(
                 Option.toggle(
-                        Lang.tr("steinsprint.gameKeysToggle"),
-                        () -> c.gameKeysToggle,
-                        v -> {
-                            c.gameKeysToggle = v;
-                            mod.save();
-                        }));
+                                Lang.tr("steinsprint.gameKeysToggle"),
+                                () -> c.gameKeysToggle,
+                                v -> {
+                                    c.gameKeysToggle = v;
+                                    mod.save();
+                                })
+                        .describe(Lang.tr("steinsprint.gameKeysToggle.desc")));
         page.restore(
                 () -> {
                     SprintConfig d = new SprintConfig();
@@ -87,6 +100,7 @@ final class SprintPage {
                     mod.save();
                     mod.sprintKey.setKey(Keys.KEY_G);
                     mod.sneakKey.setKey(Keys.KEY_NONE);
+                    mod.walkKey.setKey(Keys.KEY_J);
                 });
     }
 }
