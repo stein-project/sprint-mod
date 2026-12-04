@@ -27,10 +27,12 @@ import java.nio.file.Files;
  * on, and the key they had chosen for it. Auto Walk's key comes along once, on the first start of a
  * Sprint that has Auto Walk ({@link SprintConfig#autoWalkFromCombat}), in the same way.
  *
- * <p>The key is read from options.txt ({@code key_key.steincombat.toggleSprint:<code>}), where the
- * game kept it. A Combat without toggle sprint no longer registers that key, so the game drops the
- * line on its next save of the options; that Combat copies the code into its own file first ({@code
- * legacySprintKey} in config/steincombat.json), and that copy is the fallback here.
+ * <p>The keys are read from options.txt ({@code key_key.steincombat.toggleSprint:<code>} and {@code
+ * key_key.steincombat.autoWalk:<code>}), where the game kept them, both in one pass before any key
+ * is set ({@link OldKeys}): setting a key saves the options, and the game drops the lines of keys
+ * nobody registers any more. A Combat without these keys copies the codes into its own file first
+ * ({@code legacySprintKey} and {@code legacyAutoWalkKey} in config/steincombat.json), and that copy
+ * is the fallback here.
  */
 final class CombatMigration {
 
@@ -48,16 +50,67 @@ final class CombatMigration {
 
     private CombatMigration() {}
 
+    /** Combat's two key codes in options.txt (null: no line), read before any key is set. */
+    static final class OldKeys {
+        final Integer sprint;
+        final Integer walk;
+
+        private OldKeys(Integer sprint, Integer walk) {
+            this.sprint = sprint;
+            this.walk = walk;
+        }
+
+        /** Both lines, in one pass over options.txt. */
+        static OldKeys read(File gameDir) {
+            File options = new File(gameDir, "options.txt");
+            Integer sprint = null;
+            Integer walk = null;
+            if (options.isFile()) {
+                try {
+                    // ISO-8859-1 never fails on read; the key lines are ASCII.
+                    for (String line :
+                            Files.readAllLines(options.toPath(), StandardCharsets.ISO_8859_1)) {
+                        if (sprint == null) {
+                            sprint = code(line, OPTIONS_PREFIX);
+                        }
+                        if (walk == null) {
+                            walk = code(line, WALK_OPTIONS_PREFIX);
+                        }
+                    }
+                } catch (IOException e) {
+                    // unreadable: the defaults stay
+                }
+            }
+            return new OldKeys(sprint, walk);
+        }
+
+        private static Integer code(String line, String prefix) {
+            if (!line.startsWith(prefix)) {
+                return null;
+            }
+            try {
+                return Integer.parseInt(line.substring(prefix.length()).trim());
+            } catch (NumberFormatException e) {
+                return null;
+            }
+        }
+    }
+
     /**
      * Brings Combat's toggle sprint into a new config and onto the toggle key. Only on the first
      * start: afterwards the player's choices here are the ones that count.
      */
-    static void run(File gameDir, SprintConfig config, Keys.Binding sprintKey, Log log) {
+    static void run(
+            File gameDir,
+            SprintConfig config,
+            Keys.Binding sprintKey,
+            Integer fromOptions,
+            Log log) {
         JsonObject combat = readJson(new File(gameDir, "config/steincombat.json"));
         if (combat != null && combat.has("toggleSprint")) {
             config.toggleSprint = bool(combat.get("toggleSprint"), config.toggleSprint);
         }
-        Integer key = keyFromOptions(new File(gameDir, "options.txt"), OPTIONS_PREFIX);
+        Integer key = fromOptions;
         if (key == null && combat != null && combat.has(SAVED_KEY)) {
             key = integer(combat.get(SAVED_KEY));
         }
@@ -79,8 +132,8 @@ final class CombatMigration {
      * the line, otherwise from the copy a newer Combat keeps in its file. Without either the player
      * had the default (J), which is Sprint's default too.
      */
-    static void runAutoWalk(File gameDir, Keys.Binding walkKey, Log log) {
-        Integer key = keyFromOptions(new File(gameDir, "options.txt"), WALK_OPTIONS_PREFIX);
+    static void runAutoWalk(File gameDir, Keys.Binding walkKey, Integer fromOptions, Log log) {
+        Integer key = fromOptions;
         if (key == null) {
             JsonObject combat = readJson(new File(gameDir, "config/steincombat.json"));
             if (combat != null && combat.has(SAVED_WALK_KEY)) {
@@ -89,28 +142,10 @@ final class CombatMigration {
         }
         if (key != null && key != walkKey.key()) {
             walkKey.setKey(key);
-        }
-        if (key != null) {
             log.info("brought Auto Walk's key over from Combat (" + key + ")");
+        } else if (key != null) {
+            log.info("Auto Walk's key in Combat was the same as here (" + key + "), kept");
         }
-    }
-
-    /** The code a Combat key had in options.txt, or null without the line. */
-    private static Integer keyFromOptions(File options, String prefix) {
-        if (!options.isFile()) {
-            return null;
-        }
-        try {
-            // ISO-8859-1 never fails on read; the key lines are ASCII.
-            for (String line : Files.readAllLines(options.toPath(), StandardCharsets.ISO_8859_1)) {
-                if (line.startsWith(prefix)) {
-                    return Integer.parseInt(line.substring(prefix.length()).trim());
-                }
-            }
-        } catch (IOException | NumberFormatException e) {
-            // unreadable: the default key stays
-        }
-        return null;
     }
 
     @SuppressWarnings("deprecation") // the game's Gson only has the instance parse

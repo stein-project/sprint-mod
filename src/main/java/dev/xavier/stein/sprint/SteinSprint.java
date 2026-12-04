@@ -107,18 +107,21 @@ public final class SteinSprint implements SteinMod {
     private void start() {
         File file = ctx.configFile();
         boolean firstStart = !file.isFile();
+        File gameDir = file.getParentFile().getParentFile();
+        // Combat's two old keys, read in one go before any key is set: setting one saves
+        // options.txt, and the game then drops the lines of keys nobody registers any more.
+        CombatMigration.OldKeys old = CombatMigration.OldKeys.read(gameDir);
         config = ctx.config(SprintConfig.class);
         config().normalize();
         sprintKey = Keys.bind("key.steinsprint.toggleSprint", Keys.KEY_G, CATEGORY);
         sneakKey = Keys.bind("key.steinsprint.toggleSneak", Keys.KEY_NONE, CATEGORY);
         walkKey = Keys.bind("key.steinsprint.autoWalk", Keys.KEY_J, CATEGORY);
-        File gameDir = file.getParentFile().getParentFile();
         boolean walkMoved = !config().autoWalkFromCombat;
         if (firstStart) {
-            CombatMigration.run(gameDir, config(), sprintKey, log());
+            CombatMigration.run(gameDir, config(), sprintKey, old.sprint, log());
         }
         if (walkMoved) {
-            CombatMigration.runAutoWalk(gameDir, walkKey, log());
+            CombatMigration.runAutoWalk(gameDir, walkKey, old.walk, log());
             config().autoWalkFromCombat = true;
         }
         if (firstStart || walkMoved) {

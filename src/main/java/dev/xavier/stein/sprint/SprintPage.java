@@ -13,6 +13,8 @@ import dev.xavier.stein.loader.api.Lang;
 import dev.xavier.stein.loader.api.Option;
 import dev.xavier.stein.loader.api.Page;
 
+import net.minecraft.client.settings.GameSettings;
+
 /**
  * Sprint's page in the Panel: the two toggles and Auto Walk with their keys, and how the game's own
  * keys behave. The HUD text's options live on the element itself (HUD editor).
@@ -80,15 +82,19 @@ final class SprintPage {
                         .describe(Lang.tr("steinsprint.autoWalk.desc")));
 
         page.section(Lang.tr("steinsprint.section.keys"));
+        // The keys as the player has them now (Ctrl and Shift unless moved): the page is built
+        // again each time the Panel opens.
+        String sprint = keyName(Keys.GameKey.SPRINT);
+        String sneak = keyName(Keys.GameKey.SNEAK);
         page.option(
                 Option.toggle(
-                                Lang.tr("steinsprint.gameKeysToggle"),
+                                Lang.tr("steinsprint.gameKeysToggle", sprint, sneak),
                                 () -> c.gameKeysToggle,
                                 v -> {
                                     c.gameKeysToggle = v;
                                     mod.save();
                                 })
-                        .describe(Lang.tr("steinsprint.gameKeysToggle.desc")));
+                        .describe(Lang.tr("steinsprint.gameKeysToggle.desc", sprint, sneak)));
         page.restore(
                 () -> {
                     SprintConfig d = new SprintConfig();
@@ -102,5 +108,10 @@ final class SprintPage {
                     mod.sneakKey.setKey(Keys.KEY_NONE);
                     mod.walkKey.setKey(Keys.KEY_J);
                 });
+    }
+
+    /** The name the Controls screen shows for the game key's current key. */
+    private static String keyName(Keys.GameKey key) {
+        return GameSettings.getKeyDisplayString(Keys.game(key).key());
     }
 }
