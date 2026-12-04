@@ -42,7 +42,7 @@ final class SprintPage {
                         .describe(Lang.tr("steinsprint.toggleSprint.desc")));
         page.option(
                 Option.toggle(
-                                INDENT + Lang.tr("steinsprint.doubleTapSprint"),
+                                Lang.tr("steinsprint.doubleTapSprint"),
                                 () -> c.doubleTapSprint,
                                 v -> {
                                     c.doubleTapSprint = v;
