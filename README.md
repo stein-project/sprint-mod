@@ -1,7 +1,7 @@
 # Sprint
 
-A [Stein Loader](https://github.com/Stein-Project) mod for Minecraft 1.8.9: toggle sprint and toggle sneak with a
-key, and your movement state on the HUD.
+A [Stein Loader](https://github.com/Stein-Project) mod for Minecraft 1.8.9: toggle sprint, toggle sneak and Auto
+Walk with a key, and your movement state on the HUD.
 
 - **Toggle Sprint** (G) and **Toggle Sneak** (no key by default): the mod holds the game's key for you. The game still
   decides when you sprint or sneak (forward only, hunger, items in use, blindness), so the server sees exactly what it
@@ -9,11 +9,13 @@ key, and your movement state on the HUD.
 - **Sprint state on the HUD**: `[Sprinting (Toggled)]`, `[Sneaking (Key Held)]`, `[Flying + Sprinting (Toggled)]`,
   `[Descending (Toggled)]`, `[Riding]`, in three text styles. By default it shows only what is happening; it can also
   show a toggle while you stand still.
+- **Auto Walk** (J): walks forward for you until you press its key again, or press forward or back yourself; it
+  pauses in menus and starts off every session. With Toggle Sprint on, it sprints.
 - **Sprint by double-tapping forward** can be turned off, **stop sneaking when you start flying**, and the game's own
   sprint and sneak keys can also toggle.
-- Servers can turn either toggle off (`toggleSprint`, `toggleSneak`).
-- Toggle sprint used to live in Combat: on the first start, Sprint brings over whether it was on and the key you had
-  chosen for it.
+- Servers can turn any of them off (`toggleSprint`, `toggleSneak`, `autoWalk`).
+- Toggle sprint and Auto Walk used to live in Combat: Sprint brings over whether toggle sprint was on and the keys you
+  had chosen for both.
 
 For other mods, `dev.xavier.stein.sprint.api.Sprint` exposes the sprint reset after a hit (Combat's W-tap). Declare
 `"optional": {"steinsprint": "0.1.0"}` in your `steinmod.json` and check `Mods.isLoaded("steinsprint")` first.

@@ -40,6 +40,12 @@ final class SprintConfig {
     /** Starting to fly turns toggle sneak off (otherwise the player keeps descending). */
     boolean unsneakOnFly = true;
 
+    /**
+     * Auto Walk's key was already brought over from Combat (once; afterwards the player's choice
+     * here counts).
+     */
+    boolean autoWalkFromCombat = false;
+
     /** One of the STYLE_ constants. */
     int hudStyle = STYLE_BRACKETS;
 

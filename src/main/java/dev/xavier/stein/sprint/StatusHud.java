@@ -21,7 +21,9 @@ import java.util.List;
 /**
  * The movement state on the HUD: {@code [Sprinting (Toggled)]}, {@code [Sneaking (Key Held)]},
  * {@code [Flying + Sprinting (Toggled)]}, {@code [Descending (Toggled)]}, {@code [Riding]}. The
- * first that applies wins, in that order: flying, riding, sneaking, sprinting.
+ * first that applies wins, in that order: flying, riding, sneaking, sprinting. While Auto Walk
+ * walks for the player, it is added ({@code [Sprinting (Toggled) + Auto Walk]}), or shown alone
+ * when nothing else applies.
  *
  * <p>Each state says who is behind it: the mod's toggle, the key held by hand, or the game itself
  * (a double tap on forward). Everything is read from the current player every frame, never kept
@@ -36,6 +38,7 @@ final class StatusHud implements HudElement {
     private static final int FLYING = 3;
     private static final int DESCENDING = 4;
     private static final int RIDING = 5;
+    private static final int WALKING = 6;
 
     private static final String[] STATE_KEYS = {
         "",
@@ -43,7 +46,8 @@ final class StatusHud implements HudElement {
         "steinsprint.hud.sneaking",
         "steinsprint.hud.flying",
         "steinsprint.hud.descending",
-        "steinsprint.hud.riding"
+        "steinsprint.hud.riding",
+        "steinsprint.hud.autoWalk"
     };
 
     private static final int BY_GAME = 0;
@@ -62,6 +66,7 @@ final class StatusHud implements HudElement {
     private int lastSource = -1;
     private int lastSprintSource = -1;
     private int lastStyle = -1;
+    private boolean lastWalking;
     private String lastLanguage = "";
 
     private String text = "";
@@ -87,6 +92,7 @@ final class StatusHud implements HudElement {
         int state = NONE;
         int source = BY_GAME;
         int sprintSource = -1; // the "+ Sprinting" part while flying; -1 = none
+        boolean walking = me != null && mod.autoWalk.walking();
         if (me != null) {
             boolean sprinting = Entities.isSprinting(me) || c.hudAlways && mod.sprint.holding();
             boolean sneaking = Entities.isSneaking(me) || c.hudAlways && mod.sneak.holding();
@@ -111,6 +117,10 @@ final class StatusHud implements HudElement {
                 source = source(mod.sprint);
             }
         }
+        if (state == NONE && walking) {
+            state = WALKING;
+            walking = false; // already the whole text
+        }
         if (state == NONE && preview) {
             state = SPRINTING;
             source = BY_TOGGLE;
@@ -123,13 +133,15 @@ final class StatusHud implements HudElement {
                 || source != lastSource
                 || sprintSource != lastSprintSource
                 || c.hudStyle != lastStyle
+                || walking != lastWalking
                 || !language.equals(lastLanguage)) {
             lastState = state;
             lastSource = source;
             lastSprintSource = sprintSource;
             lastStyle = c.hudStyle;
+            lastWalking = walking;
             lastLanguage = language;
-            text = build(state, source, sprintSource, c.hudStyle);
+            text = build(state, source, sprintSource, walking, c.hudStyle);
         }
         return true;
     }
@@ -145,7 +157,8 @@ final class StatusHud implements HudElement {
      * The text for a state. Flying and riding have no source of their own: flying shows the
      * sprint's, when it sprints.
      */
-    private static String build(int state, int source, int sprintSource, int style) {
+    private static String build(
+            int state, int source, int sprintSource, boolean walking, int style) {
         StringBuilder b = new StringBuilder(48);
         b.append(Lang.tr(STATE_KEYS[state]));
         if (state == FLYING) {
@@ -153,8 +166,11 @@ final class StatusHud implements HudElement {
                 b.append(" + ").append(Lang.tr(STATE_KEYS[SPRINTING]));
                 appendSource(b, sprintSource, style);
             }
-        } else if (state != RIDING) {
+        } else if (state != RIDING && state != WALKING) {
             appendSource(b, source, style);
+        }
+        if (walking) {
+            b.append(" + ").append(Lang.tr(STATE_KEYS[WALKING]));
         }
         return style == SprintConfig.STYLE_BRACKETS ? "[" + b + "]" : b.toString();
     }
